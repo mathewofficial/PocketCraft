@@ -23,3 +23,28 @@ jobs:
         with:
           name: fabric-${{ matrix.mc }}-jar
           path: fabric-${{ matrix.mc }}/build/libs/*.jar
+
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        mc: ['1.20.1', '1.20.4']
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: '1.2.0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fabric-${{ matrix.mc }}-jar
+          path: jars
+      - name: Create the release if it does not exist yet
+        run: |
+          tag="v$VERSION-${{ matrix.mc }}"
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          awk '/^## /{p=1} p' CHANGELOG.md > notes.md
+          gh release create "$tag" jars/*.jar --target "$GITHUB_SHA" --title "PocketCraft $VERSION for Minecraft ${{ matrix.mc }}" --notes-file notes.md
